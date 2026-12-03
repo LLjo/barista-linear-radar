@@ -8,6 +8,9 @@ export const MENTION_EVENT_ID = "mentioned-me";
 export const DELEGATE_EVENT_ID = "delegate-replied";
 export const DESCRIPTION_CAP = 4_000;
 
+/** The issue an event is on and its linked PRs (#1616): a started item lists them as its source links. */
+const sourceOf = (r: IssueRow) => ({ source: r.url, sourceRef: r.identifier, ...(r.prs.length ? { prs: r.prs } : {}) });
+
 const PRIORITY_WORDS = ["none", "urgent", "high", "medium", "low"] as const;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -62,6 +65,7 @@ export function toEvent(r: IssueRow, list: ListId, at: string): BusEventInput {
       delegate: r.delegate,
     },
     brief: { title: `Linear ${r.identifier}: ${r.title}`, body: startBody(r) },
+    links: sourceOf(r),
   };
 }
 
@@ -91,7 +95,7 @@ export function toPrEvent(r: IssueRow, at: string): BusEventInput {
     },
     brief: { title: `Review ${r.identifier}: ${r.title}`, body: prBody(r) },
     // Lets a listener skip a PR some item already carries (one issue, one PR owner).
-    links: { pr: r.prs[0] },
+    links: { pr: r.prs[0], ...sourceOf(r) },
   };
 }
 
@@ -130,6 +134,7 @@ export function toMentionEvent(m: MentionNote): BusEventInput {
       delegate: r.delegate,
     },
     brief: { title: `Mentioned on ${r.identifier}: ${r.title}`, body: mentionBody(m) },
+    links: sourceOf(r),
   };
 }
 
@@ -175,6 +180,7 @@ export function toDelegateEvent(c: DelegateComment): BusEventInput {
       author: c.author,
     },
     brief: { title: `Delegate replied on ${r.identifier}: ${r.title}`, body: delegateBody(c) },
+    links: sourceOf(r),
   };
 }
 
