@@ -180,8 +180,10 @@ describe("prEvents (PR linked to my issue)", () => {
       url: "https://github.com/acme/web/pull/88",
       at: NEW,
       fields: { team: "WEB", delegate: "Codey", repo: ["acme/web"] },
-      links: { pr: "https://github.com/acme/web/pull/88" },
+      links: { pr: "https://github.com/acme/web/pull/88", sourceRef: ev[0].title.split(" ")[0], prs: ["https://github.com/acme/web/pull/88"] },
     });
+    // #1616: the issue it is on rides as its source link.
+    expect(ev[0].links!.source).toMatch(/^https:\/\/linear\.app\//);
     expect(ev[0].brief!.body.split("\n")[0]).toBe("Pull requests linked in Linear: https://github.com/acme/web/pull/88");
     expect(ev[0].brief!.body).toContain("Delegate Codey");
   });
