@@ -48,6 +48,10 @@ export function startBody(r: IssueRow): string {
   ].join("\n");
 }
 
+/** The title values every event carries (#1620, the manifest's `vars`): what a rule's item title may name. Raw text —
+ *  the listener cleans it (one line, no markdown, capped) before it reaches a title. */
+export const titleVars = (r: IssueRow) => ({ identifier: r.identifier, title: r.title });
+
 export function toEvent(r: IssueRow, list: ListId, at: string): BusEventInput {
   return {
     key: r.id,
@@ -65,6 +69,7 @@ export function toEvent(r: IssueRow, list: ListId, at: string): BusEventInput {
       delegate: r.delegate,
     },
     brief: { title: `Linear ${r.identifier}: ${r.title}`, body: startBody(r) },
+    vars: titleVars(r),
     links: sourceOf(r),
   };
 }
@@ -94,6 +99,7 @@ export function toPrEvent(r: IssueRow, at: string): BusEventInput {
       repo: [...new Set(r.prs.map(repoOf))],
     },
     brief: { title: `Review ${r.identifier}: ${r.title}`, body: prBody(r) },
+    vars: titleVars(r),
     // Lets a listener skip a PR some item already carries (one issue, one PR owner).
     links: { pr: r.prs[0], ...sourceOf(r) },
   };
@@ -134,6 +140,7 @@ export function toMentionEvent(m: MentionNote): BusEventInput {
       delegate: r.delegate,
     },
     brief: { title: `Mentioned on ${r.identifier}: ${r.title}`, body: mentionBody(m) },
+    vars: titleVars(r),
     links: sourceOf(r),
   };
 }
@@ -180,6 +187,7 @@ export function toDelegateEvent(c: DelegateComment): BusEventInput {
       author: c.author,
     },
     brief: { title: `Delegate replied on ${r.identifier}: ${r.title}`, body: delegateBody(c) },
+    vars: titleVars(r),
     links: sourceOf(r),
   };
 }
