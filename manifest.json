@@ -12,6 +12,10 @@
         "description": "An open Linear issue newly shows up in one of your lists: assigned to you, created by you, or mentioning or subscribing you. Once a list passes 50 issues or 100 notifications, an issue older than the first sync never fires, even if it is reassigned to you or mentions you later.",
         "version": 1,
         "key": "One per Linear issue (its id)",
+        "vars": [
+          { "name": "identifier", "label": "Issue id", "description": "The Linear identifier, e.g. ENG-12" },
+          { "name": "title", "label": "Issue title" }
+        ],
         "fields": [
           { "name": "team", "label": "Team key", "type": "string" },
           { "name": "label", "label": "Label", "type": "string", "multi": true },
@@ -29,6 +33,10 @@
         "description": "A GitHub pull request is linked to an open Linear issue assigned to you (for example a coding agent the issue is delegated to opened it). Fires once per issue, when its first PR is linked; an issue that already had a PR when the workspace was first synced never fires.",
         "version": 1,
         "key": "One per Linear issue (its id)",
+        "vars": [
+          { "name": "identifier", "label": "Issue id", "description": "The Linear identifier, e.g. ENG-12" },
+          { "name": "title", "label": "Issue title" }
+        ],
         "links": ["pr"],
         "fields": [
           { "name": "team", "label": "Team key", "type": "string" },
@@ -47,6 +55,10 @@
         "description": "Someone @mentions you in a Linear issue's description or in a comment, on any issue, open or closed. Fires once per mention, with the comment text in the brief. Read from your latest 100 Linear notifications: mentions made before the workspace's first sync never fire.",
         "version": 1,
         "key": "One per Linear mention notification (its id)",
+        "vars": [
+          { "name": "identifier", "label": "Issue id", "description": "The Linear identifier, e.g. ENG-12" },
+          { "name": "title", "label": "Issue title" }
+        ],
         "fields": [
           { "name": "team", "label": "Team key", "type": "string" },
           { "name": "label", "label": "Label", "type": "string", "multi": true },
@@ -66,6 +78,10 @@
         "description": "The agent an issue assigned to you is delegated to posts a comment on it: top level or a thread reply, agent-session replies included. Fires once per comment, with the issue, the comment and the comment it replies to in the brief. Comments that match the skip pattern in Linear Radar's settings never fire, nor comments made before the workspace's first sync, before the poll ahead of the one that first saw the issue, or before the skip pattern last changed.",
         "version": 1,
         "key": "One per Linear comment (its id)",
+        "vars": [
+          { "name": "identifier", "label": "Issue id", "description": "The Linear identifier, e.g. ENG-12" },
+          { "name": "title", "label": "Issue title" }
+        ],
         "fields": [
           { "name": "team", "label": "Team key", "type": "string" },
           { "name": "label", "label": "Label", "type": "string", "multi": true },
