@@ -109,3 +109,35 @@ describe("tester probes", () => {
     expect(e.fields?.kind).toBe("error");
   });
 });
+
+describe("tester probes, round 2 (activity memory)", () => {
+  test.failing("P7 activity and mirror seen together, then the activity leaves the page: no new key, kind is not flipped back", () => {
+    const act = activity("act-pair", "elicitation", "Staging or prod?", "2026-11-03T11:52:00.000Z");
+    const c = comment("cd-pair", "Staging or prod?", "2026-11-03T11:52:01.000Z");
+    const first = poll(data([c], [act]));
+    const second = poll(data([c], []));
+    expect(news(first)).toEqual(["cd-pair"]);
+    expect(news(second)).toEqual([]);
+    expect(second.filter((r) => r[0] === "cd-pair" && !r[2])).toEqual([]);
+  });
+
+  test.failing("P8 an activity logged, then its mirror outlives the 30-day memory: the comment must not fire as new", () => {
+    const act = activity("act-old", "response", "Migrated the table.", "2026-11-03T11:53:00.000Z");
+    const c = comment("cd-old", "Migrated the table.", "2026-11-03T11:53:02.000Z");
+    expect(news(poll(data([], [act])))).toEqual(["act-old"]);
+    expect(news(poll(data([c], [])))).toEqual([]);
+    // 31 days later a new activity on the issue: the memory prunes act-old while cd-old is still on the comment page.
+    const later = activity("act-later", "response", "Another thing.", "2026-12-04T12:00:00.000Z");
+    const third = poll(data([c], [later]));
+    expect(news(third)).toEqual(["act-later"]);
+    const fourth = poll(data([c], [later]));
+    expect(news(fourth)).toEqual([]);
+  });
+
+  test("P9 two identical comments within a minute of one logged activity: one key, no crash", () => {
+    const act = activity("act-dup", "response", "Done.", "2026-11-03T11:55:00.000Z");
+    poll(data([], [act]));
+    const rows = poll(data([comment("cd-d1", "Done.", "2026-11-03T11:55:01.000Z"), comment("cd-d2", "Done.", "2026-11-03T11:55:30.000Z")], []));
+    expect(news(rows)).toEqual([]);
+  });
+});
