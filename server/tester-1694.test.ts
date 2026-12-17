@@ -111,7 +111,7 @@ describe("tester probes", () => {
 });
 
 describe("tester probes, round 2 (activity memory)", () => {
-  test.failing("P7 activity and mirror seen together, then the activity leaves the page: no new key, kind is not flipped back", () => {
+  test("P7 activity and mirror seen together, then the activity leaves the page: no new key, kind is not flipped back", () => {
     const act = activity("act-pair", "elicitation", "Staging or prod?", "2026-11-03T11:52:00.000Z");
     const c = comment("cd-pair", "Staging or prod?", "2026-11-03T11:52:01.000Z");
     const first = poll(data([c], [act]));
@@ -121,7 +121,7 @@ describe("tester probes, round 2 (activity memory)", () => {
     expect(second.filter((r) => r[0] === "cd-pair" && !r[2])).toEqual([]);
   });
 
-  test.failing("P8 an activity logged, then its mirror outlives the 30-day memory: the comment must not fire as new", () => {
+  test("P8 an activity logged, then its mirror outlives the 30-day memory: the comment must not fire as new", () => {
     const act = activity("act-old", "response", "Migrated the table.", "2026-11-03T11:53:00.000Z");
     const c = comment("cd-old", "Migrated the table.", "2026-11-03T11:53:02.000Z");
     expect(news(poll(data([], [act])))).toEqual(["act-old"]);

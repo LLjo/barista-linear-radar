@@ -14,6 +14,7 @@ import type { GqlActivity, GqlComment, RadarData } from "./query.js";
 import { buildSnapshot } from "./snapshot.js";
 import type { WorkspaceRecord } from "./types.js";
 import type { FirstSeen } from "./workspaces.js";
+import { bodyHash, memoryActivities, REMEMBER_MS } from "./mirrors.js";
 
 /**
  * delegate-replied through the SDK's real event log: what a listener would see as news (rev 1, not `initial`),
@@ -173,5 +174,19 @@ describe("delegate-replied for agent-session activity", () => {
       activity("act-after", "elicitation", "New question.", "2026-11-03T11:51:00.000Z"),
     ]);
     expect(news(data, { ...WS, activitiesSince: "2026-11-03T11:30:00.000Z" }).map((e) => e.key)).toEqual(["act-after"]);
+  });
+});
+
+describe("the activity memory", () => {
+  test("forgets a message only once no poll has seen it for the whole period", () => {
+    let t = 0;
+    const m = memoryActivities(() => t);
+    const k = (id: string) => ({ id, issueId: "iss-a2", bodyHash: bodyHash("x"), at: "2026-11-03T00:00:00.000Z", kind: "answer" as const });
+    m.remember("ws", [k("kept"), k("dropped")]);
+    t = REMEMBER_MS - 1;
+    m.remember("ws", [k("kept")]);
+    t = REMEMBER_MS + 1;
+    m.remember("ws", []);
+    expect(m.known("ws").map((a) => a.id)).toEqual(["kept"]);
   });
 });

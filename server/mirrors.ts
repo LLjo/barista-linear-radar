@@ -3,12 +3,8 @@ import type { DelegateComment, DelegateKind } from "./types.js";
 
 /** How far apart an activity and its mirror comment may be created. */
 export const MIRROR_MS = 60_000;
-/** How long an activity is remembered for a mirror comment that shows up later (before the newest one remembered). */
+/** How long a message is remembered after a poll last saw it. */
 export const REMEMBER_MS = 30 * 24 * 3600_000;
-
-/** The oldest `at` still worth remembering once `acts` are in; null when there is nothing new. */
-export const rememberFloor = (acts: KnownActivity[]): string | null =>
-  acts.length ? new Date(Math.max(...acts.map((a) => Date.parse(a.at))) - REMEMBER_MS).toISOString() : null;
 
 export const bodyHash = (body: string) => createHash("sha256").update(body.trim()).digest("hex");
 
@@ -16,54 +12,68 @@ export const bodyHash = (body: string) => createHash("sha256").update(body.trim(
 export const sameMessage = (a: { body: string; at: string }, b: { body: string; at: string }) =>
   bodyHash(a.body) === bodyHash(b.body) && Math.abs(Date.parse(a.at) - Date.parse(b.at)) <= MIRROR_MS;
 
-/** An agent activity that stood in the event log under its own id. */
+/** An agent message as the event log holds it: its key and kind, and the comment that mirrors it once one is seen. */
 export interface KnownActivity {
+  /** The event key: the activity id, or the comment id when the pair was first seen together. */
   id: string;
   issueId: string;
   bodyHash: string;
   at: string;
   kind: DelegateKind;
+  commentId?: string;
 }
 
-/** Activities a workspace's polls logged under their own id, so a mirror comment seen later keeps that key. */
+/** Agent messages a workspace's polls logged, so a mirror comment keeps one key and kind whatever Linear shows later. */
 export interface ActivityMemory {
   known(workspaceId: string): KnownActivity[];
-  remember(workspaceId: string, acts: KnownActivity[]): void;
+  /** Records or refreshes what this poll saw; forgets what no poll has seen for {@link REMEMBER_MS}. */
+  remember(workspaceId: string, seen: KnownActivity[]): void;
   forget(workspaceId: string): void;
 }
 
-/** The activities in a poll's list that stand on their own (not folded into a mirror comment). */
-export const standaloneActivities = (list: DelegateComment[]): KnownActivity[] =>
-  list
-    .filter((c) => c.kind && c.kind !== "comment" && !c.mirrorOf)
-    .map((c) => ({ id: c.id, issueId: c.issue.id, bodyHash: bodyHash(c.body), at: c.at, kind: c.kind! }));
+const isActivity = (c: DelegateComment) => !!c.kind && c.kind !== "comment" && !c.mirrorOf;
+
+const knownOf = (c: DelegateComment, id: string, kind: DelegateKind, commentId?: string): KnownActivity => ({
+  id, issueId: c.issue.id, bodyHash: bodyHash(c.body), at: c.at, kind, ...(commentId ? { commentId } : {}),
+});
 
 /**
- * A comment that mirrors an activity already logged under the activity's id takes that key and kind, so the one
- * message fires once whichever of the two Linear showed first.
+ * One poll's delegate list with every mirror comment under the key and kind its message was first logged with, and
+ * the messages it saw (to remember). A comment and an activity are one message whichever Linear shows first, and
+ * stay so after either leaves the page.
  */
-export function foldMirrors(list: DelegateComment[], known: KnownActivity[]): DelegateComment[] {
-  if (!known.length) return list;
+export function foldMirrors(list: DelegateComment[], known: KnownActivity[]): { list: DelegateComment[]; seen: KnownActivity[] } {
   const byId = new Map(known.map((k) => [k.id, k]));
-  return list.map((c) => {
-    if (c.kind && c.kind !== "comment" && !c.mirrorOf) return c;
+  const byComment = new Map(known.filter((k) => k.commentId).map((k) => [k.commentId!, k]));
+  const seen: KnownActivity[] = [];
+  const out = list.map((c) => {
+    if (isActivity(c)) {
+      seen.push(byId.get(c.id) ?? knownOf(c, c.id, c.kind!));
+      return c;
+    }
     const hash = bodyHash(c.body);
-    const k = (c.mirrorOf && byId.get(c.mirrorOf)) ||
+    const k = byComment.get(c.id) ?? (c.mirrorOf && byId.get(c.mirrorOf)) ??
       known.find((a) => a.issueId === c.issue.id && a.bodyHash === hash && Math.abs(Date.parse(a.at) - Date.parse(c.at)) <= MIRROR_MS);
-    return k ? { ...c, id: k.id, kind: k.kind } : c;
+    if (k) {
+      seen.push({ ...k, commentId: c.id });
+      return { ...c, id: k.id, kind: k.kind };
+    }
+    if (c.mirrorOf) seen.push(knownOf(c, c.id, c.kind!, c.id));
+    return c;
   });
+  return { list: out, seen };
 }
 
 /** An {@link ActivityMemory} that lives as long as the process (tests, and the default). */
-export function memoryActivities(): ActivityMemory {
-  const byWs = new Map<string, Map<string, KnownActivity>>();
+export function memoryActivities(now = () => Date.now()): ActivityMemory {
+  const byWs = new Map<string, Map<string, KnownActivity & { seenAt: number }>>();
   return {
-    known: (ws) => [...(byWs.get(ws)?.values() ?? [])],
-    remember(ws, acts) {
-      const m = byWs.get(ws) ?? new Map<string, KnownActivity>();
-      for (const a of acts) m.set(a.id, a);
-      const floor = rememberFloor(acts);
-      if (floor) for (const [id, a] of m) if (a.at < floor) m.delete(id);
+    known: (ws) => [...(byWs.get(ws)?.values() ?? [])].map(({ seenAt: _, ...k }) => k),
+    remember(ws, seen) {
+      const m = byWs.get(ws) ?? new Map<string, KnownActivity & { seenAt: number }>();
+      const t = now();
+      for (const k of seen) m.set(k.id, { ...m.get(k.id), ...k, seenAt: t });
+      for (const [id, k] of m) if (k.seenAt < t - REMEMBER_MS) m.delete(id);
       byWs.set(ws, m);
     },
     forget: (ws) => void byWs.delete(ws),

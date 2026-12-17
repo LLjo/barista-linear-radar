@@ -267,14 +267,14 @@ describe("routes", () => {
 });
 
 describe("storedActivities", () => {
-  const act = (id: string, at: string) => ({ id, issueId: "iss-1", bodyHash: bodyHash("Which DB?"), at, kind: "needs input" as const });
+  const act = (id: string, commentId?: string) => ({ id, issueId: "iss-1", bodyHash: bodyHash("Which DB?"), at: "2026-11-03T00:00:00.000Z", kind: "needs input" as const, ...(commentId ? { commentId } : {}) });
 
-  test("remembers per workspace, keeps a month before the newest, forgets a workspace", () => {
-    storedActivities.remember("ws-a", [act("a-old", "2026-09-01T00:00:00.000Z")]);
-    storedActivities.remember("ws-b", [act("b-1", "2026-11-03T00:00:00.000Z")]);
-    expect(storedActivities.known("ws-a").map((a) => a.id)).toEqual(["a-old"]);
-    storedActivities.remember("ws-a", [act("a-new", "2026-11-03T00:00:00.000Z"), act("a-new", "2026-11-03T00:00:00.000Z")]);
-    expect(storedActivities.known("ws-a")).toEqual([act("a-new", "2026-11-03T00:00:00.000Z")]);
+  test("remembers per workspace, keeps a mirror comment once seen, forgets a workspace", () => {
+    storedActivities.remember("ws-a", [act("a-1")]);
+    storedActivities.remember("ws-b", [act("b-1")]);
+    storedActivities.remember("ws-a", [act("a-1", "c-1")]);
+    storedActivities.remember("ws-a", [act("a-1")]);
+    expect(storedActivities.known("ws-a")).toEqual([act("a-1", "c-1")]);
     storedActivities.forget("ws-a");
     expect(storedActivities.known("ws-a")).toEqual([]);
     expect(storedActivities.known("ws-b").map((a) => a.id)).toEqual(["b-1"]);

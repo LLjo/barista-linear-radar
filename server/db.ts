@@ -55,10 +55,11 @@ if (!db.query<{ name: string }>("PRAGMA table_info(linear_radar_workspaces)").so
   });
 }
 
-// 0.6.0: agent activities logged under their own id, so a mirror comment seen later keeps that key.
+// 0.6.0: agent messages as logged (key, kind, mirror comment), so a mirror comment keeps one key and kind.
 db.exec(`CREATE TABLE IF NOT EXISTS linear_radar_activities (
   id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, issue_id TEXT NOT NULL,
-  body_hash TEXT NOT NULL, at TEXT NOT NULL, kind TEXT NOT NULL
+  body_hash TEXT NOT NULL, at TEXT NOT NULL, kind TEXT NOT NULL,
+  comment_id TEXT, seen_at INTEGER NOT NULL
 )`);
 
 /** Checkpoint the WAL and close — registered with `registerShutdown` in index.ts. */
