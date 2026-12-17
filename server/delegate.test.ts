@@ -10,10 +10,11 @@ import radar from "./fixtures/radar.json";
 import { radarBus } from "./bus.js";
 import { DELEGATE_EVENT_ID } from "./events.js";
 import { mapRadar } from "./map.js";
-import type { GqlComment, RadarData } from "./query.js";
+import type { GqlActivity, GqlComment, RadarData } from "./query.js";
 import { buildSnapshot } from "./snapshot.js";
 import type { WorkspaceRecord } from "./types.js";
 import type { FirstSeen } from "./workspaces.js";
+import { bodyHash, memoryActivities, REMEMBER_MS } from "./mirrors.js";
 
 /**
  * delegate-replied through the SDK's real event log: what a listener would see as news (rev 1, not `initial`),
@@ -104,5 +105,88 @@ describe("delegate-replied through the real event log", () => {
     ]);
     expect(poll(data, { ...WS, checkedAt: "2026-11-03T12:05:00.000Z" })).toEqual(["cd-first"]);
     firstSeenOf = () => ({ workspaceId: WS.id, at: FIRST_POLL, initial: true });
+  });
+});
+
+describe("delegate-replied for agent-session activity", () => {
+  const activity = (id: string, type: string, body: string, at: string, over: Partial<GqlActivity> = {}): GqlActivity => ({
+    id, createdAt: at, user: AGENT, sourceComment: null,
+    agentSession: { url: "https://linear.app/acme/issue/web-77/x#agent-session-s1", issue: { id: "iss-a2" } },
+    content: { type, body }, ...over,
+  });
+  const withActivities = (nodes: GqlActivity[], data = base): RadarData => ({ ...data, agentActivities: { nodes } });
+  /** One good poll; the delegate events a listener takes as news. */
+  const news = (data: RadarData, w: WorkspaceRecord = WS) => {
+    const from = published.length;
+    poll(data, w);
+    return published.slice(from).filter((e) => e.event === DELEGATE_EVENT_ID && !e.initial && !e.gone && e.rev === 1);
+  };
+
+  test("an elicitation or a response by the delegate fires once, saying which, on the issue's work keys", () => {
+    const data = withActivities([
+      activity("act-ask", "elicitation", "Which region should this deploy to?", "2026-11-03T11:40:00.000Z"),
+      activity("act-answer", "response", "Done: the endpoint is live.", "2026-11-03T11:45:00.000Z"),
+    ]);
+    const fired = news(data);
+    expect(fired.map((e) => [e.key, e.fields?.kind])).toEqual([["act-answer", "answer"], ["act-ask", "needs input"]]);
+    const ask = fired.find((e) => e.key === "act-ask")!;
+    expect(ask.links).toMatchObject({ source: "https://linear.app/acme/issue/web-77/x", sourceRef: "WEB-77" });
+    expect(ask.url).toBe("https://linear.app/acme/issue/web-77/x#agent-session-s1");
+    expect(ask.brief!.body).toContain("> Which region should this deploy to?");
+    expect(ask.brief!.body).toContain("needs your input");
+    expect(ask.brief!.title).toStartWith("Delegate needs input on WEB-77");
+    expect(news(data)).toEqual([]);
+  });
+
+  test("thoughts, actions, another agent's activity and activity on another person's issue never fire", () => {
+    const data = withActivities([
+      activity("act-thought", "thought", "Looking at the schema.", "2026-11-03T11:41:00.000Z"),
+      activity("act-action", "action", "", "2026-11-03T11:42:00.000Z"),
+      activity("act-other", "elicitation", "Shall I help?", "2026-11-03T11:43:00.000Z", { user: { id: "agent-2", name: "Helper Bot" } }),
+      activity("act-theirs", "elicitation", "Which branch?", "2026-11-03T11:44:00.000Z", { agentSession: { url: null, issue: { id: "iss-c2" } } }),
+    ]);
+    expect(news(data)).toEqual([]);
+  });
+
+  test("an activity Linear mirrors as a delegate comment fires once, as the comment with the activity's kind", () => {
+    const mirrored = withComments([comment("cd-mirror", "Need the API key name, please.", "2026-11-03T11:47:00.000Z")]);
+    const byBody = withActivities([activity("act-mirror", "elicitation", "Need the API key name, please.\n", "2026-11-03T11:47:05.000Z")], mirrored);
+    expect(news(byBody).map((e) => [e.key, e.fields?.kind])).toEqual([["cd-mirror", "needs input"]]);
+    const linked = withComments([comment("cd-linked", "Answer posted.", "2026-11-03T11:48:00.000Z")]);
+    const bySource = withActivities([activity("act-linked", "response", "Answer posted (session).", "2026-11-03T11:48:00.000Z", { sourceComment: { id: "cd-linked" } })], linked);
+    expect(news(bySource).map((e) => e.key)).toEqual(["cd-linked"]);
+  });
+
+  test("the same words posted again later are a new message, not a mirror", () => {
+    const earlier = withComments([comment("cd-done", "Done.", "2026-11-03T11:20:00.000Z")]);
+    expect(news(withActivities([activity("act-done", "response", "Done.", "2026-11-03T11:50:00.000Z")], earlier)).map((e) => e.key)).toContain("act-done");
+  });
+
+  test("the skip pattern applies to an activity's text", () => {
+    skip = { pattern: "^\\*\\*.*cost report", since: "2026-11-03T11:00:00.000Z" };
+    expect(news(withActivities([activity("act-cost", "response", "**Codey cost report**\nTokens: 3k", "2026-11-03T11:49:00.000Z")]))).toEqual([]);
+    skip = { pattern: "", since: null };
+  });
+
+  test("activities from before the workspace first read them (an upgrade) never fire", () => {
+    const data = withActivities([
+      activity("act-before", "elicitation", "Old question.", "2026-11-02T09:00:00.000Z"),
+      activity("act-after", "elicitation", "New question.", "2026-11-03T11:51:00.000Z"),
+    ]);
+    expect(news(data, { ...WS, activitiesSince: "2026-11-03T11:30:00.000Z" }).map((e) => e.key)).toEqual(["act-after"]);
+  });
+});
+
+describe("the activity memory", () => {
+  test("forgets a message only once no poll has seen it for the whole period", () => {
+    let t = 0;
+    const m = memoryActivities(() => t);
+    const k = (id: string) => ({ id, issueId: "iss-a2", bodyHash: bodyHash("x"), at: "2026-11-03T00:00:00.000Z", kind: "answer" as const });
+    m.remember("ws", [k("kept"), k("dropped")]);
+    t = REMEMBER_MS - 1;
+    m.remember("ws", [k("kept")]);
+    t = REMEMBER_MS + 1;
+    m.remember("ws", []);
+    expect(m.known("ws").map((a) => a.id)).toEqual(["kept"]);
   });
 });

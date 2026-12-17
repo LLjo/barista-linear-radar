@@ -7,14 +7,16 @@ export type { WorkspaceRecord };
 interface Row {
   id: string; name: string; url_key: string; viewer_id: string; viewer_name: string;
   key_last4: string; status: string; added_at: string; checked_at: string | null; polled_at: string | null;
+  activities_since: string | null;
 }
 
-const COLUMNS = "id, name, url_key, viewer_id, viewer_name, key_last4, status, added_at, checked_at, polled_at";
+const COLUMNS = "id, name, url_key, viewer_id, viewer_name, key_last4, status, added_at, checked_at, polled_at, activities_since";
 
 const fromRow = (r: Row): WorkspaceRecord => ({
   id: r.id, name: r.name, urlKey: r.url_key, viewerId: r.viewer_id, viewerName: r.viewer_name,
   keyLast4: r.key_last4, status: r.status === "rejected" ? "rejected" : "ok",
   addedAt: r.added_at, checkedAt: r.checked_at, polledAt: r.polled_at,
+  activitiesSince: r.activities_since,
 });
 
 export function listWorkspaces(): WorkspaceRecord[] {

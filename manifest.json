@@ -3,7 +3,7 @@
   "title": "Linear Radar",
   "description": "Linear issues that involve you, unseen first",
   "icon": "linear",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "contributes": {
     "events": [
       {
@@ -74,10 +74,10 @@
       },
       {
         "id": "delegate-replied",
-        "label": "The agent on my Linear issue commented",
-        "description": "The agent an issue assigned to you is delegated to posts a comment on it: top level or a thread reply, agent-session replies included. Fires once per comment, with the issue, the comment and the comment it replies to in the brief. Comments that match the skip pattern in Linear Radar's settings never fire, nor comments made before the workspace's first sync, before the poll ahead of the one that first saw the issue, or before the skip pattern last changed.",
+        "label": "The agent on my Linear issue replied",
+        "description": "The agent your assigned issue is delegated to comments on it, or asks for your input, answers or reports an error in its agent session. Once per comment or activity. Never for skip-pattern matches, nor for messages before the first sync, before the issue showed up or before the skip pattern changed.",
         "version": 1,
-        "key": "One per Linear comment (its id)",
+        "key": "One per Linear comment or agent activity (its id)",
         "vars": [
           { "name": "identifier", "label": "Issue id", "description": "The Linear identifier, e.g. ENG-12" },
           { "name": "title", "label": "Issue title" }
@@ -90,7 +90,8 @@
           { "name": "project", "label": "Project", "type": "string" },
           { "name": "workspace", "label": "Workspace", "type": "string" },
           { "name": "delegate", "label": "Delegate (agent)", "type": "string" },
-          { "name": "author", "label": "Comment author (the agent)", "type": "string" }
+          { "name": "author", "label": "Comment author (the agent)", "type": "string" },
+          { "name": "kind", "label": "What the agent posted", "type": "enum", "options": ["comment", "needs input", "answer", "error"] }
         ]
       }
     ]

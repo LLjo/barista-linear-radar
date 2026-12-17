@@ -10,14 +10,23 @@ export const NOTIFICATIONS_PAGE = 100;
 /** Delegated issues of mine whose comments are read, and the newest comments read per issue (delegate-replied). */
 export const DELEGATED_PAGE = 25;
 export const COMMENTS_PAGE = 20;
+/** The newest agent-session activities read per poll, workspace-wide (delegate-replied). */
+export const ACTIVITIES_PAGE = 50;
+/** Activity types that address a person; thoughts, actions and prompts never fire. */
+export const ACTIVITY_TYPES = ["elicitation", "response", "error"] as const;
+export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
-export const RADAR_QUERY = `query Radar($assigned: IssueFilter!, $created: IssueFilter!, $subscribed: IssueFilter!, $delegated: IssueFilter!) {
+export const RADAR_QUERY = `query Radar($assigned: IssueFilter!, $created: IssueFilter!, $subscribed: IssueFilter!, $delegated: IssueFilter!, $activities: AgentActivityFilter!) {
   viewer { id name organization { id name urlKey } }
   assigned: issues(first: 50, orderBy: updatedAt, filter: $assigned) { nodes { ...Iss } pageInfo { hasNextPage } }
   created: issues(first: 50, orderBy: updatedAt, filter: $created) { nodes { ...Iss } pageInfo { hasNextPage } }
   subscribed: issues(first: 50, orderBy: updatedAt, filter: $subscribed) { nodes { ...Iss } pageInfo { hasNextPage } }
   delegated: issues(first: ${DELEGATED_PAGE}, orderBy: updatedAt, filter: $delegated) {
     nodes { id comments(first: ${COMMENTS_PAGE}, orderBy: createdAt, filter: { user: { app: { eq: true } } }) { nodes { id body url createdAt user { id name } parent { id body user { name } } } } }
+  }
+  agentActivities(first: ${ACTIVITIES_PAGE}, orderBy: createdAt, filter: $activities) {
+    nodes { id createdAt user { id name } sourceComment { id } agentSession { url issue { id } }
+      content { ... on AgentActivityElicitationContent { type body } ... on AgentActivityResponseContent { type body } ... on AgentActivityErrorContent { type body } } }
   }
   notifications(first: ${NOTIFICATIONS_PAGE}, orderBy: updatedAt) {
     nodes { id type readAt snoozedUntilAt createdAt actor { name }
@@ -49,6 +58,7 @@ export interface RadarVars {
   created: Record<string, unknown>;
   subscribed: Record<string, unknown>;
   delegated: Record<string, unknown>;
+  activities: Record<string, unknown>;
 }
 
 export function buildVars(): RadarVars {
@@ -57,6 +67,7 @@ export function buildVars(): RadarVars {
     created: { and: [{ creator: { isMe: { eq: true } } }, OPEN] },
     subscribed: { and: [{ subscribers: { some: { isMe: { eq: true } } } }, OPEN] },
     delegated: { and: [{ assignee: { isMe: { eq: true } } }, { delegate: { null: false } }, OPEN] },
+    activities: { type: { in: [...ACTIVITY_TYPES] } },
   };
 }
 
@@ -122,6 +133,16 @@ export interface GqlDelegated {
   comments: { nodes: GqlComment[] } | null;
 }
 
+/** One agent-session activity (Linear's agent panel); `content` is empty for a type the query does not select. */
+export interface GqlActivity {
+  id: string;
+  createdAt: string;
+  user?: { id: string; name: string } | null;
+  sourceComment?: { id: string } | null;
+  agentSession?: { url?: string | null; issue?: { id: string } | null } | null;
+  content?: { type?: string; body?: string | null } | null;
+}
+
 export interface RadarData {
   viewer: Viewer;
   assigned: GqlConnection;
@@ -129,6 +150,8 @@ export interface RadarData {
   subscribed: GqlConnection;
   /** Absent in a reply from before 0.5 (tests, fixtures): no delegate comments. */
   delegated?: { nodes: GqlDelegated[] };
+  /** Absent in a reply from before 0.6 (tests, fixtures): no agent activities. */
+  agentActivities?: { nodes: GqlActivity[] };
   notifications: { nodes: GqlNotification[] };
 }
 

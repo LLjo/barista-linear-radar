@@ -1,5 +1,6 @@
-import { NOTIFICATIONS_PAGE, type GqlDelegated, type GqlIssue, type GqlNotification, type RadarData } from "./query.js";
-import type { DelegateComment, IssueRow, Lists, MentionNote, Priority, Why } from "./types.js";
+import { COMMENTS_PAGE, NOTIFICATIONS_PAGE, type ActivityType, type GqlActivity, type GqlDelegated, type GqlIssue, type GqlNotification, type RadarData } from "./query.js";
+import { sameMessage } from "./mirrors.js";
+import type { DelegateComment, DelegateKind, IssueRow, Lists, MentionNote, Priority, Why } from "./types.js";
 
 const MENTION_TYPES: Record<string, Why> = { issueMention: "mention", issueCommentMention: "comment-mention" };
 const CLOSED = new Set(["completed", "canceled"]);
@@ -54,6 +55,43 @@ export function delegateComments(delegated: GqlDelegated[], assigned: GqlIssue[]
     }
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+const ACTIVITY_KINDS: Record<ActivityType, DelegateKind> = { elicitation: "needs input", response: "answer", error: "error" };
+
+
+/**
+ * Every elicitation, response or error the issue's CURRENT delegate posted in an agent session on an issue of my
+ * Assigned list. An activity Linear also mirrors as a delegate comment is left out: the comment fires, with the
+ * activity's kind.
+ * So is one older than a full page of the issue's comments, where a mirror could no longer be seen.
+ */
+export function delegateActivities(activities: GqlActivity[], delegated: GqlDelegated[], assigned: GqlIssue[], rows: IssueRow[], comments: DelegateComment[]): DelegateComment[] {
+  const issues = new Map(assigned.map((i) => [i.id, i]));
+  const mine = new Map(rows.filter((r) => r.assignee === "me").map((r) => [r.id, r]));
+  const oldestRead = new Map<string, string>();
+  for (const d of delegated) {
+    const nodes = d.comments?.nodes ?? [];
+    if (nodes.length >= COMMENTS_PAGE) oldestRead.set(d.id, nodes.reduce((min, c) => (c.createdAt < min ? c.createdAt : min), nodes[0].createdAt));
+  }
+  const out: DelegateComment[] = [];
+  for (const a of activities) {
+    const kind = ACTIVITY_KINDS[a.content?.type as ActivityType];
+    const issueId = a.agentSession?.issue?.id ?? "";
+    const issue = issues.get(issueId), row = mine.get(issueId), agent = issue?.delegate;
+    if (!kind || !issue || !row || !agent?.id || a.user?.id !== agent.id) continue;
+    const body = a.content?.body ?? "";
+    const mirror = comments.find((c) => c.id === a.sourceComment?.id || (c.issue.id === issueId && sameMessage(c, { body, at: a.createdAt })));
+    if (mirror) {
+      mirror.kind = kind;
+      mirror.mirrorOf = a.id;
+      continue;
+    }
+    const floor = oldestRead.get(issueId);
+    if (floor && a.createdAt < floor) continue;
+    out.push({ id: a.id, kind, author: a.user.name || agent.name, at: a.createdAt, body, url: a.agentSession?.url ?? "", issue: row });
+  }
+  return out;
 }
 
 /** An issue is unseen while one of its notifications is unread and not snoozed into the future. */
@@ -140,7 +178,15 @@ export function mapRadar(data: RadarData, ws: IssueRow["workspace"], now = Date.
       mentions: !!data.subscribed.pageInfo?.hasNextPage,
     },
     mentionNotes: mentionNotes(notes, ws),
-    delegateComments: delegateComments(data.delegated?.nodes ?? [], data.assigned.nodes, assigned),
+    delegateComments: delegateMessages(data, assigned),
     notificationsCut: notes.length >= NOTIFICATIONS_PAGE,
   };
+}
+
+/** The delegate's comments and agent-session activities on my issues, newest first. */
+function delegateMessages(data: RadarData, assigned: IssueRow[]): DelegateComment[] {
+  const delegated = data.delegated?.nodes ?? [];
+  const comments = delegateComments(delegated, data.assigned.nodes, assigned);
+  const activities = delegateActivities(data.agentActivities?.nodes ?? [], delegated, data.assigned.nodes, assigned, comments);
+  return [...comments, ...activities].sort((a, b) => b.at.localeCompare(a.at));
 }

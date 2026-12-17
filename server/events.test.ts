@@ -44,8 +44,8 @@ describe("the manifest event", () => {
     expect(events[1].links).toEqual(["pr"]);
     expect(events[1].fields.map((f) => f.name)).toEqual(["team", "label", "priority", "project", "workspace", "delegate", "creator", "repo"]);
     expect(events[2].fields.map((f) => f.name)).toEqual(["team", "label", "priority", "assignee", "state", "project", "workspace", "kind", "by", "delegate"]);
-    expect(events[3]).toMatchObject({ version: 1, key: "One per Linear comment (its id)" });
-    expect(events[3].fields.map((f) => f.name)).toEqual(["team", "label", "priority", "assignee", "project", "workspace", "delegate", "author"]);
+    expect(events[3]).toMatchObject({ version: 1, key: "One per Linear comment or agent activity (its id)" });
+    expect(events[3].fields.map((f) => f.name)).toEqual(["team", "label", "priority", "assignee", "project", "workspace", "delegate", "author", "kind"]);
   });
 
   test("no request/reply trigger is declared any more", () => {
@@ -284,7 +284,8 @@ describe("delegateEvents (the agent on my issue commented)", () => {
       at: "2026-11-03T10:30:00.000Z",
       fields: { team: "WEB", assignee: "me", workspace: "acme", delegate: "Codey", author: "Codey", project: "" },
     });
-    expect(Object.keys(e.fields!)).toEqual(["team", "label", "priority", "assignee", "project", "workspace", "delegate", "author"]);
+    expect(Object.keys(e.fields!)).toEqual(["team", "label", "priority", "assignee", "project", "workspace", "delegate", "author", "kind"]);
+    expect(e.fields!.kind).toBe("comment");
     expect(e.brief!.title).toBe("Delegate replied on WEB-77: Dark mode for the partner dashboard");
   });
 

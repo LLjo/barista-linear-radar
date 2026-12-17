@@ -130,8 +130,9 @@
 	</div>
 	{#if skipError}<div class="err">{skipError}</div>{:else if skipNote}<div class="ok-note">{skipNote}</div>{/if}
 	<div class="help">
-		The Automations event <b>The agent on my Linear issue commented</b> fires when an agent comments on an issue of yours that is delegated to it.
-		Comments matching this regular expression (case-insensitive) never fire it, for example an agent's periodic status or cost comments.
+		The Automations event <b>The agent on my Linear issue replied</b> fires when an agent comments on an issue of yours that is delegated to it,
+		or asks for input, answers or reports an error in its agent session.
+		Comments and messages matching this regular expression (case-insensitive) never fire it, for example an agent's periodic status or cost comments.
 		Leave it empty to skip nothing.
 	</div>
 </div>

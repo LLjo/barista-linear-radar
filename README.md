@@ -3,7 +3,7 @@
 A [Barista](https://github.com/LLjo/Barista) plugin that lists the open Linear issues that involve you
 (**Assigned**, **Mentions & subscribed**, **Created by me**), unseen first, with priority, state and cycle
 badges and links into Linear. It also puts four events on Barista's plugin event bus for Automations: **"New Linear issue for me"**,
-**"PR linked to my Linear issue"**, **"Someone mentioned me on a Linear issue"** and **"The agent on my Linear issue commented"**.
+**"PR linked to my Linear issue"**, **"Someone mentioned me on a Linear issue"** and **"The agent on my Linear issue replied"**.
 
 ## Install
 
@@ -45,20 +45,23 @@ wrote it). Its brief quotes the comment as untrusted input, followed by the issu
 are read from the newest 100 notifications; mentions that were already there when the workspace was first synced
 (or when you upgraded to Linear Radar 0.4) never fire.
 
-**The agent on my Linear issue commented** (`linear-radar:delegate-replied`, keyed by the Linear comment) fires when
-the agent an open issue assigned to you is delegated to posts a comment on it: a top-level comment or a thread
-reply, including its replies in the agent-session thread. It fires for comments by the issue's current delegate
-only, not for other people's or other agents' comments, and not on issues assigned to someone else. Each comment is
-its own event. It carries team, label, priority, assignee, project, workspace, delegate and author (the agent's
-name). Its brief quotes the issue, then the comment it replies to (for a thread reply), then the agent's comment, all
-as untrusted input, and links the comment. Comments that were already there when the workspace was first synced (or
-when you upgraded to Linear Radar 0.5) never fire. For an issue that shows up in your lists later (newly assigned,
+**The agent on my Linear issue replied** (`linear-radar:delegate-replied`, keyed by the Linear comment or agent
+activity) fires when the agent an open issue assigned to you is delegated to posts a comment on it (a top-level
+comment or a thread reply), or posts in its agent session (Linear's agent panel): it asks for your input
+(elicitation), gives an answer (response) or reports an error. Its thoughts and actions never fire. It fires for
+the issue's current delegate only, not for other people or other agents, and not on issues assigned to someone
+else. Each comment or activity is its own event; an activity Linear also shows as a comment fires once, with the
+activity's kind, whichever of the two Linear shows first. It carries team, label, priority, assignee, project, workspace, delegate, author (the agent's name) and
+kind (`comment`, `needs input`, `answer` or `error`), so a rule can treat a question differently from an answer. Its brief says what the agent posted and quotes the issue, then the comment it replies to (for a thread reply), then
+the agent's message, all as untrusted input, and links the comment or agent session. Comments that were already
+there when the workspace was first synced (or when you upgraded to Linear Radar 0.5) never fire, nor agent
+activities from before you upgraded to Linear Radar 0.6. For an issue that shows up in your lists later (newly assigned,
 already delegated), only comments since the poll before it showed up fire, not its older thread.
 To ignore an agent's periodic status or cost comments, set a skip pattern under **Linear Radar → ⚙ Settings →
-Agent comments**: a regular expression, case-insensitive, matched against the comment's text (for example
+Agent comments**: a regular expression, case-insensitive, matched against the comment's or activity's text (for example
 `^\*\*.*cost report`). Empty skips nothing. Changing the pattern never fires a comment made before the change, so
 loosening or clearing it does not replay the comments it skipped. Linear Radar reads the newest 20 agent comments on each of your newest 25
-open delegated issues.
+open delegated issues, and the newest 50 elicitations, responses and errors across the workspace's agent sessions.
 
 One limit: Linear Radar reads the newest 50 issues per list and the newest 100 notifications. Once a
 workspace has more than that, it cannot tell an old issue that was always there from one that just

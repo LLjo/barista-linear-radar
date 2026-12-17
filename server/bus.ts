@@ -1,6 +1,7 @@
 import type { BusHandle } from "@barista/plugin-sdk";
 import { allPolledOk, DELEGATE_EVENT_ID, delegateEvents, EVENT_ID, issueIds, MENTION_EVENT_ID, mentionEvents, PR_EVENT_ID, prEvents, skipRegex, workspaceEvents } from "./events.js";
 import type { DelegateSkip, Lists, Snapshot, WorkspaceRecord } from "./types.js";
+import { foldMirrors, memoryActivities, type ActivityMemory } from "./mirrors.js";
 import type { FirstSeen } from "./workspaces.js";
 
 /** What the poll loop tells the event bus. */
@@ -27,6 +28,7 @@ export function radarBus(
   firstSeen: (ids: string[]) => Map<string, FirstSeen>,
   /** The delegate-replied skip setting and when it last changed, read at each poll. */
   skipSetting: () => DelegateSkip = () => ({ pattern: "", since: null }),
+  activities: ActivityMemory = memoryActivities(),
 ): PollBus {
   return {
     readToken: () => bus.readToken(),
@@ -38,7 +40,9 @@ export function radarBus(
         bus.sync(EVENT_ID, w.id, workspaceEvents(lists, seen));
         bus.sync(PR_EVENT_ID, w.id, prEvents(lists, s.fetchedAt ?? new Date().toISOString()));
         bus.sync(MENTION_EVENT_ID, w.id, mentionEvents(lists));
-        bus.sync(DELEGATE_EVENT_ID, w.id, delegateEvents(lists, seen, { skip, skipSince: setting.since, prevPoll: w.checkedAt }));
+        const folded = foldMirrors(lists.delegateComments ?? [], activities.known(w.id));
+        bus.sync(DELEGATE_EVENT_ID, w.id, delegateEvents({ ...lists, delegateComments: folded.list }, seen, { skip, skipSince: setting.since, prevPoll: w.checkedAt, activitiesSince: w.activitiesSince }));
+        activities.remember(w.id, folded.seen);
       }
       if (allPolledOk(s)) bus.markReady(token);
     },
@@ -47,6 +51,7 @@ export function radarBus(
       bus.sync(PR_EVENT_ID, workspaceId, []);
       bus.sync(MENTION_EVENT_ID, workspaceId, []);
       bus.sync(DELEGATE_EVENT_ID, workspaceId, []);
+      activities.forget(workspaceId);
     },
   };
 }
