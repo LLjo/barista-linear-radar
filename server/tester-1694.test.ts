@@ -151,4 +151,13 @@ describe("tester probes, round 3 (pairs and last-seen)", () => {
     expect(news(first)).toEqual(["cd-p10"]);
     expect(news(second)).toEqual([]);
   });
+
+  test("P12 pair seen, issue leaves the delegated page, then comes back: still one key, no new fire", () => {
+    const act = activity("act-p12", "elicitation", "Which bucket?", "2026-11-03T11:57:00.000Z");
+    const c = comment("cd-p12", "Which bucket?", "2026-11-03T11:57:01.000Z");
+    expect(news(poll(data([c], [act])))).toEqual(["cd-p12"]);
+    expect(news(poll(data([], [act], true)))).toEqual([]);
+    expect(news(poll(data([c], [act])))).toEqual([]);
+    expect(news(poll(data([c], [])))).toEqual([]);
+  });
 });
