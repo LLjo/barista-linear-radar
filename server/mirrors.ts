@@ -21,6 +21,8 @@ export interface KnownActivity {
   at: string;
   kind: DelegateKind;
   commentId?: string;
+  /** The activity, when the pair is logged under the comment's key. */
+  activityId?: string;
 }
 
 /** Agent messages a workspace's polls logged, so a mirror comment keeps one key and kind whatever Linear shows later. */
@@ -33,8 +35,8 @@ export interface ActivityMemory {
 
 const isActivity = (c: DelegateComment) => !!c.kind && c.kind !== "comment" && !c.mirrorOf;
 
-const knownOf = (c: DelegateComment, id: string, kind: DelegateKind, commentId?: string): KnownActivity => ({
-  id, issueId: c.issue.id, bodyHash: bodyHash(c.body), at: c.at, kind, ...(commentId ? { commentId } : {}),
+const knownOf = (c: DelegateComment, id: string, kind: DelegateKind, more: Pick<KnownActivity, "commentId" | "activityId"> = {}): KnownActivity => ({
+  id, issueId: c.issue.id, bodyHash: bodyHash(c.body), at: c.at, kind, ...more,
 });
 
 /**
@@ -45,9 +47,15 @@ const knownOf = (c: DelegateComment, id: string, kind: DelegateKind, commentId?:
 export function foldMirrors(list: DelegateComment[], known: KnownActivity[]): { list: DelegateComment[]; seen: KnownActivity[] } {
   const byId = new Map(known.map((k) => [k.id, k]));
   const byComment = new Map(known.filter((k) => k.commentId).map((k) => [k.commentId!, k]));
+  const byActivity = new Map(known.filter((k) => k.activityId).map((k) => [k.activityId!, k]));
   const seen: KnownActivity[] = [];
   const out = list.map((c) => {
     if (isActivity(c)) {
+      const pair = byActivity.get(c.id);
+      if (pair) {
+        seen.push(pair);
+        return { ...c, id: pair.id, kind: pair.kind };
+      }
       seen.push(byId.get(c.id) ?? knownOf(c, c.id, c.kind!));
       return c;
     }
@@ -58,7 +66,7 @@ export function foldMirrors(list: DelegateComment[], known: KnownActivity[]): { 
       seen.push({ ...k, commentId: c.id });
       return { ...c, id: k.id, kind: k.kind };
     }
-    if (c.mirrorOf) seen.push(knownOf(c, c.id, c.kind!, c.id));
+    if (c.mirrorOf) seen.push(knownOf(c, c.id, c.kind!, { commentId: c.id, activityId: c.mirrorOf }));
     return c;
   });
   return { list: out, seen };

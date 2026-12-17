@@ -143,7 +143,7 @@ describe("tester probes, round 2 (activity memory)", () => {
 });
 
 describe("tester probes, round 3 (pairs and last-seen)", () => {
-  test.failing("P10 activity and mirror seen together, then the issue leaves the delegated page: the activity must not fire as new", () => {
+  test("P10 activity and mirror seen together, then the issue leaves the delegated page: the activity must not fire as new", () => {
     const act = activity("act-p10", "response", "Rolled back.", "2026-11-03T11:56:00.000Z");
     const c = comment("cd-p10", "Rolled back.", "2026-11-03T11:56:01.000Z");
     const first = poll(data([c], [act]));
