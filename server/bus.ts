@@ -38,7 +38,7 @@ export function radarBus(
         bus.sync(EVENT_ID, w.id, workspaceEvents(lists, seen));
         bus.sync(PR_EVENT_ID, w.id, prEvents(lists, s.fetchedAt ?? new Date().toISOString()));
         bus.sync(MENTION_EVENT_ID, w.id, mentionEvents(lists));
-        bus.sync(DELEGATE_EVENT_ID, w.id, delegateEvents(lists, seen, { skip, skipSince: setting.since, prevPoll: w.checkedAt }));
+        bus.sync(DELEGATE_EVENT_ID, w.id, delegateEvents(lists, seen, { skip, skipSince: setting.since, prevPoll: w.checkedAt, activitiesSince: w.activitiesSince }));
       }
       if (allPolledOk(s)) bus.markReady(token);
     },

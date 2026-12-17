@@ -15,8 +15,12 @@ describe("buildVars", () => {
 });
 
 describe("RADAR_QUERY", () => {
-  test("declares the three filter variables it is sent", () => {
-    for (const name of Object.keys(buildVars())) expect(RADAR_QUERY).toContain(`$${name}: IssueFilter!`);
+  test("declares every filter variable it is sent", () => {
+    for (const name of Object.keys(buildVars())) expect(RADAR_QUERY).toContain(`$${name}: ${name === "activities" ? "AgentActivityFilter" : "IssueFilter"}!`);
+  });
+
+  test("reads only the agent activities that address a person", () => {
+    expect(buildVars().activities).toEqual({ type: { in: ["elicitation", "response", "error"] } });
   });
 
   test("reads 50 per list and the newest 100 notifications, with the actor for `by`", () => {

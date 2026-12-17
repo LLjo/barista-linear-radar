@@ -50,6 +50,8 @@ export interface WorkspaceRecord {
   checkedAt: string | null;
   /** The first good poll; null = the next good poll is the first (its issues are `initial`). */
   polledAt: string | null;
+  /** When agent activities were first read for this workspace (an upgrade to 0.6): an older one never fires. */
+  activitiesSince?: string | null;
 }
 
 export interface SettingsReply extends Settings {
@@ -101,10 +103,16 @@ export interface MentionNote {
   comment?: { body: string; url: string };
 }
 
-/** A comment the issue's delegate (an agent) posted on an issue assigned to me: top level or a thread reply. */
+/** What the delegate posted: a comment, or an agent-session activity (elicitation, response, error). */
+export type DelegateKind = "comment" | "needs input" | "answer" | "error";
+export const DELEGATE_KINDS: readonly DelegateKind[] = ["comment", "needs input", "answer", "error"];
+
+/** A comment or agent-session activity the issue's delegate (an agent) posted on an issue assigned to me. */
 export interface DelegateComment {
-  /** Linear's comment id: one event per comment. */
+  /** Linear's comment or activity id: one event per comment or activity. */
   id: string;
+  /** Absent = "comment". */
+  kind?: DelegateKind;
   /** The delegate's name. */
   author: string;
   at: string;
@@ -122,7 +130,7 @@ export interface Lists {
   more: Record<ListId, boolean>;
   /** Every @mention notification in the page, newest first (the mention event's source). */
   mentionNotes?: MentionNote[];
-  /** Comments by the delegate on my delegated issues, newest first (the delegate-replied event's source). */
+  /** Comments and agent-session activities by the delegate on my delegated issues, newest first (the delegate-replied event's source). */
   delegateComments?: DelegateComment[];
   /** A full page of notifications came back (first_seen only, see `isCut`). */
   notificationsCut?: boolean;

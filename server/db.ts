@@ -47,6 +47,14 @@ if (!db.query<{ name: string }>("PRAGMA table_info(linear_radar_settings)").some
   db.exec("ALTER TABLE linear_radar_settings ADD COLUMN skip_changed_at TEXT");
 }
 
+// 0.6.0: agent activities fire delegate-replied too; on a workspace already polled, only those from now on.
+if (!db.query<{ name: string }>("PRAGMA table_info(linear_radar_workspaces)").some((c) => c.name === "activities_since")) {
+  db.transaction(() => {
+    db.exec("ALTER TABLE linear_radar_workspaces ADD COLUMN activities_since TEXT");
+    db.run("UPDATE linear_radar_workspaces SET activities_since = ? WHERE polled_at IS NOT NULL", [new Date().toISOString()]);
+  });
+}
+
 /** Checkpoint the WAL and close — registered with `registerShutdown` in index.ts. */
 export function closeDb(): void {
   db.close();
