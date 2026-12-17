@@ -58,17 +58,21 @@ export function delegateComments(delegated: GqlDelegated[], assigned: GqlIssue[]
 
 const ACTIVITY_KINDS: Record<ActivityType, DelegateKind> = { elicitation: "needs input", response: "answer", error: "error" };
 
-const sameText = (a: string, b: string) => a.trim() === b.trim();
+/** How far apart an activity and its mirror comment may be created. */
+const MIRROR_MS = 60_000;
+
+const isMirror = (c: DelegateComment, a: GqlActivity, body: string) =>
+  c.body.trim() === body.trim() && Math.abs(Date.parse(c.at) - Date.parse(a.createdAt)) <= MIRROR_MS;
 
 /**
  * Every elicitation, response or error the issue's CURRENT delegate posted in an agent session on an issue of my
- * Assigned list. An activity Linear also mirrors as a delegate comment is left out: the comment fires.
+ * Assigned list. An activity Linear also mirrors as a delegate comment is left out: the comment fires, with the
+ * activity's kind.
  * So is one older than a full page of the issue's comments, where a mirror could no longer be seen.
  */
 export function delegateActivities(activities: GqlActivity[], delegated: GqlDelegated[], assigned: GqlIssue[], rows: IssueRow[], comments: DelegateComment[]): DelegateComment[] {
   const issues = new Map(assigned.map((i) => [i.id, i]));
   const mine = new Map(rows.filter((r) => r.assignee === "me").map((r) => [r.id, r]));
-  const commentIds = new Set(comments.map((c) => c.id));
   const oldestRead = new Map<string, string>();
   for (const d of delegated) {
     const nodes = d.comments?.nodes ?? [];
@@ -81,8 +85,11 @@ export function delegateActivities(activities: GqlActivity[], delegated: GqlDele
     const issue = issues.get(issueId), row = mine.get(issueId), agent = issue?.delegate;
     if (!kind || !issue || !row || !agent?.id || a.user?.id !== agent.id) continue;
     const body = a.content?.body ?? "";
-    if (a.sourceComment && commentIds.has(a.sourceComment.id)) continue;
-    if (comments.some((c) => c.issue.id === issueId && sameText(c.body, body))) continue;
+    const mirror = comments.find((c) => c.id === a.sourceComment?.id || (c.issue.id === issueId && isMirror(c, a, body)));
+    if (mirror) {
+      mirror.kind = kind;
+      continue;
+    }
     const floor = oldestRead.get(issueId);
     if (floor && a.createdAt < floor) continue;
     out.push({ id: a.id, kind, author: a.user.name || agent.name, at: a.createdAt, body, url: a.agentSession?.url ?? "", issue: row });

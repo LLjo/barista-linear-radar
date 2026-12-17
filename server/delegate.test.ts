@@ -147,13 +147,18 @@ describe("delegate-replied for agent-session activity", () => {
     expect(news(data)).toEqual([]);
   });
 
-  test("an activity Linear mirrors as a delegate comment fires once, as the comment", () => {
+  test("an activity Linear mirrors as a delegate comment fires once, as the comment with the activity's kind", () => {
     const mirrored = withComments([comment("cd-mirror", "Need the API key name, please.", "2026-11-03T11:47:00.000Z")]);
-    const byBody = withActivities([activity("act-mirror", "elicitation", "Need the API key name, please.\n", "2026-11-03T11:47:00.000Z")], mirrored);
-    expect(news(byBody).map((e) => e.key)).toEqual(["cd-mirror"]);
+    const byBody = withActivities([activity("act-mirror", "elicitation", "Need the API key name, please.\n", "2026-11-03T11:47:05.000Z")], mirrored);
+    expect(news(byBody).map((e) => [e.key, e.fields?.kind])).toEqual([["cd-mirror", "needs input"]]);
     const linked = withComments([comment("cd-linked", "Answer posted.", "2026-11-03T11:48:00.000Z")]);
     const bySource = withActivities([activity("act-linked", "response", "Answer posted (session).", "2026-11-03T11:48:00.000Z", { sourceComment: { id: "cd-linked" } })], linked);
     expect(news(bySource).map((e) => e.key)).toEqual(["cd-linked"]);
+  });
+
+  test("the same words posted again later are a new message, not a mirror", () => {
+    const earlier = withComments([comment("cd-done", "Done.", "2026-11-03T11:20:00.000Z")]);
+    expect(news(withActivities([activity("act-done", "response", "Done.", "2026-11-03T11:50:00.000Z")], earlier)).map((e) => e.key)).toContain("act-done");
   });
 
   test("the skip pattern applies to an activity's text", () => {

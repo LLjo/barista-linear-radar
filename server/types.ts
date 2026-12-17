@@ -105,7 +105,6 @@ export interface MentionNote {
 
 /** What the delegate posted: a comment, or an agent-session activity (elicitation, response, error). */
 export type DelegateKind = "comment" | "needs input" | "answer" | "error";
-export const DELEGATE_KINDS: readonly DelegateKind[] = ["comment", "needs input", "answer", "error"];
 
 /** A comment or agent-session activity the issue's delegate (an agent) posted on an issue assigned to me. */
 export interface DelegateComment {
