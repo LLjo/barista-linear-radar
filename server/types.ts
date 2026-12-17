@@ -112,6 +112,8 @@ export interface DelegateComment {
   id: string;
   /** Absent = "comment". */
   kind?: DelegateKind;
+  /** A comment that mirrors an agent activity: the activity's id. */
+  mirrorOf?: string;
   /** The delegate's name. */
   author: string;
   at: string;

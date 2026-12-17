@@ -50,8 +50,8 @@ activity) fires when the agent an open issue assigned to you is delegated to pos
 comment or a thread reply), or posts in its agent session (Linear's agent panel): it asks for your input
 (elicitation), gives an answer (response) or reports an error. Its thoughts and actions never fire. It fires for
 the issue's current delegate only, not for other people or other agents, and not on issues assigned to someone
-else. Each comment or activity is its own event; an activity Linear also shows as a comment fires once, as the
-comment with the activity's kind. It carries team, label, priority, assignee, project, workspace, delegate, author (the agent's name) and
+else. Each comment or activity is its own event; an activity Linear also shows as a comment fires once, with the
+activity's kind, whichever of the two Linear shows first. It carries team, label, priority, assignee, project, workspace, delegate, author (the agent's name) and
 kind (`comment`, `needs input`, `answer` or `error`), so a rule can treat a question differently from an answer. Its brief says what the agent posted and quotes the issue, then the comment it replies to (for a thread reply), then
 the agent's message, all as untrusted input, and links the comment or agent session. Comments that were already
 there when the workspace was first synced (or when you upgraded to Linear Radar 0.5) never fire, nor agent

@@ -40,6 +40,8 @@ const { attachBus, poll } = await import("./poller.js");
 const { radarBus } = await import("./bus.js");
 const { EVENT_ID } = await import("./events.js");
 const { db } = await import("./db.js");
+const { storedActivities } = await import("./activities.js");
+const { bodyHash } = await import("./mirrors.js");
 const ws = await import("./workspaces.js");
 
 /** A fake bus handle: what stands per scope (the last sync), and whether the last poll marked the event ready. */
@@ -261,5 +263,20 @@ describe("routes", () => {
       for (const b of bodies) expect(b).not.toContain(k);
       expect(JSON.stringify(logs.map((l) => l.map(String)))).not.toContain(k);
     }
+  });
+});
+
+describe("storedActivities", () => {
+  const act = (id: string, at: string) => ({ id, issueId: "iss-1", bodyHash: bodyHash("Which DB?"), at, kind: "needs input" as const });
+
+  test("remembers per workspace, keeps a month before the newest, forgets a workspace", () => {
+    storedActivities.remember("ws-a", [act("a-old", "2026-09-01T00:00:00.000Z")]);
+    storedActivities.remember("ws-b", [act("b-1", "2026-11-03T00:00:00.000Z")]);
+    expect(storedActivities.known("ws-a").map((a) => a.id)).toEqual(["a-old"]);
+    storedActivities.remember("ws-a", [act("a-new", "2026-11-03T00:00:00.000Z"), act("a-new", "2026-11-03T00:00:00.000Z")]);
+    expect(storedActivities.known("ws-a")).toEqual([act("a-new", "2026-11-03T00:00:00.000Z")]);
+    storedActivities.forget("ws-a");
+    expect(storedActivities.known("ws-a")).toEqual([]);
+    expect(storedActivities.known("ws-b").map((a) => a.id)).toEqual(["b-1"]);
   });
 });

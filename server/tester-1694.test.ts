@@ -63,7 +63,7 @@ const news = (rows: unknown[][]) => rows.filter((r) => r[1] === 1 && !r[2]).map(
 describe("tester probes", () => {
   test("baseline", () => { poll(data([], [])); });
 
-  test.failing("P1 activity seen first, mirror comment appears next poll: fires ONCE in total", () => {
+  test("P1 activity seen first, mirror comment appears next poll: fires ONCE in total", () => {
     const act = activity("act-race", "elicitation", "Which DB?", "2026-11-03T11:40:00.000Z");
     const first = poll(data([], [act]));
     const second = poll(data([comment("cd-race", "Which DB?", "2026-11-03T11:40:02.000Z")], [act]));
@@ -78,7 +78,7 @@ describe("tester probes", () => {
     expect(second.filter((r) => !r[2] && r[0] === "cd-late")).toEqual([["cd-late", 2, false, "needs input"]]);
   });
 
-  test.failing("P3 issue outside the delegated page: activity fires, then fires again as its comment", () => {
+  test("P3 issue outside the delegated page: activity fires, then fires again as its comment", () => {
     const act = activity("act-out", "response", "All done.", "2026-11-03T11:44:00.000Z");
     const first = poll(data([], [act], true));
     const second = poll(data([comment("cd-out", "All done.", "2026-11-03T11:44:01.000Z")], [act]));

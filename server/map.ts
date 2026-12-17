@@ -1,4 +1,5 @@
 import { COMMENTS_PAGE, NOTIFICATIONS_PAGE, type ActivityType, type GqlActivity, type GqlDelegated, type GqlIssue, type GqlNotification, type RadarData } from "./query.js";
+import { sameMessage } from "./mirrors.js";
 import type { DelegateComment, DelegateKind, IssueRow, Lists, MentionNote, Priority, Why } from "./types.js";
 
 const MENTION_TYPES: Record<string, Why> = { issueMention: "mention", issueCommentMention: "comment-mention" };
@@ -58,11 +59,6 @@ export function delegateComments(delegated: GqlDelegated[], assigned: GqlIssue[]
 
 const ACTIVITY_KINDS: Record<ActivityType, DelegateKind> = { elicitation: "needs input", response: "answer", error: "error" };
 
-/** How far apart an activity and its mirror comment may be created. */
-const MIRROR_MS = 60_000;
-
-const isMirror = (c: DelegateComment, a: GqlActivity, body: string) =>
-  c.body.trim() === body.trim() && Math.abs(Date.parse(c.at) - Date.parse(a.createdAt)) <= MIRROR_MS;
 
 /**
  * Every elicitation, response or error the issue's CURRENT delegate posted in an agent session on an issue of my
@@ -85,9 +81,10 @@ export function delegateActivities(activities: GqlActivity[], delegated: GqlDele
     const issue = issues.get(issueId), row = mine.get(issueId), agent = issue?.delegate;
     if (!kind || !issue || !row || !agent?.id || a.user?.id !== agent.id) continue;
     const body = a.content?.body ?? "";
-    const mirror = comments.find((c) => c.id === a.sourceComment?.id || (c.issue.id === issueId && isMirror(c, a, body)));
+    const mirror = comments.find((c) => c.id === a.sourceComment?.id || (c.issue.id === issueId && sameMessage(c, { body, at: a.createdAt })));
     if (mirror) {
       mirror.kind = kind;
+      mirror.mirrorOf = a.id;
       continue;
     }
     const floor = oldestRead.get(issueId);
